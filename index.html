@@ -126,7 +126,7 @@ function lerp(a,b,k){return a+(b-a)*k}
  if(st.active||st.shade||st.min>0)st.min+=dt;
  /* fisiología simulada: dt real (s) = dt minutos */
  const work=st.active?1:0;
- const hrT=st.active?95+(amb-25)*2.75+Math.min(st.min,60)*0.2:(st.shade?78:88);
+ const hrT=st.active?95+(amb-25)*2.75+Math.min(st.min,100)*0.2:(st.shade?78:88);
  st.hr+= (hrT-st.hr)*Math.min(1,dt*0.25);
  if(st.active)st.tc+=dt*(0.006+(amb-25)*0.00117);
  else st.tc+=dt*((st.shade?37:37.2)-st.tc)*0.06;
