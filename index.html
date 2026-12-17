@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sombra · trabajador del campo con la pulsera</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f2ee;color:#222;display:flex;height:100vh;overflow:hidden}
+#view{flex:1;position:relative}
+#side{width:320px;overflow-y:auto;background:#fff;border-left:1px solid #ddd;padding:16px;font-size:13px}
+h1{font-size:18px;margin:0 0 4px;font-weight:600}
+h2{font-size:14px;margin:16px 0 6px;font-weight:600}
+.sub{color:#666;margin:0 0 10px}
+button{font:inherit;padding:7px 10px;border:1px solid #bbb;background:#fafafa;border-radius:6px;cursor:pointer;margin:4px 4px 0 0}
+button:hover{background:#eee}
+button.on{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
+.row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee}
+.row b{font-variant-numeric:tabular-nums}
+#lvl{margin-top:10px;padding:10px;border-radius:8px;font-weight:600;text-align:center;transition:background .3s}
+#msg{margin-top:6px;color:#444;min-height:36px}
+.ctrl{display:flex;align-items:center;gap:8px;margin:8px 0}
+.ctrl input{flex:1}
+#hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:#555;background:#ffffffcc;padding:4px 8px;border-radius:4px}
+</style>
+</head>
+<body>
+<div id="view"><div id="hint">Arrastra para girar · rueda para zoom</div></div>
+<div id="side">
+<h1>Sombra en el campo</h1>
+<p class="sub">Simulación de un jornalero cavando con azada a pleno sol. 1 segundo = 1 minuto de jornada.</p>
+<button id="act">Empezar a trabajar</button><button id="shade">Descanso a la sombra</button>
+<div class="ctrl"><span>Temperatura del aire</span><input type="range" id="amb" min="25" max="45" value="40"><b id="ambv">40 °C</b></div>
+<button id="cZoom">Acercar a la pulsera</button><button id="cAll">Vista general</button><button id="reset">Reiniciar</button>
+<h2>Lo que mide la pulsera</h2>
+<div class="row"><span>Tiempo de jornada</span><b id="t">0 min</b></div>
+<div class="row"><span>Pulso</span><b id="hr">75 lpm</b></div>
+<div class="row"><span>Temperatura interna estimada</span><b id="tc">37,0 °C</b></div>
+<div class="row"><span>Índice de estrés (PSI)</span><b id="psi">0,0</b></div>
+<div id="lvl">Verde</div>
+<div id="msg">Sin riesgo.</div>
+<p class="sub" style="margin-top:14px">Valores simulados para la demostración, no datos médicos. PSI según Moran (1998), con pulso en reposo 75 lpm y temperatura interna inicial 37 °C.</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const view=document.getElementById('view');
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(devicePixelRatio);
+renderer.shadowMap.enabled=true;view.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xcfe6f5);scene.fog=new THREE.Fog(0xcfe6f5,12,40);
+const cam=new THREE.PerspectiveCamera(40,1,0.01,200);
+const ctr=new THREE.OrbitControls(cam,renderer.domElement);ctr.enableDamping=true;
+function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+scene.add(new THREE.HemisphereLight(0xfff4e0,0x8a6a45,0.7));
+const sun=new THREE.DirectionalLight(0xfff1d0,1.0);sun.position.set(6,12,4);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4});scene.add(sun);
+const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.8},o));
+const mesh=(g,m)=>{const o=new THREE.Mesh(g,m);o.castShadow=true;o.receiveShadow=true;return o};
+const cylY=(r1,r2,L,m)=>{const o=mesh(new THREE.CylinderGeometry(r1,r2,L,20),m);o.position.y=-L/2;return o};
+const sph=(r,m)=>mesh(new THREE.SphereGeometry(r,24,16),m);
+
+/* Campo */
+const ground=mesh(new THREE.PlaneGeometry(60,60),mat(0xb8875a));ground.rotation.x=-Math.PI/2;scene.add(ground);
+for(let i=-6;i<=6;i++){const f=mesh(new THREE.BoxGeometry(30,0.08,0.35),mat(0x9c6f45));f.position.set(0,0.04,i*1.2+0.6);scene.add(f);
+ for(let j=-12;j<=12;j++){if(Math.abs(i)<1&&Math.abs(j)<2)continue;const p=mesh(new THREE.ConeGeometry(0.12,0.3,6),mat(0x4f8a2b));p.position.set(j*1.1+(i%2)*0.5,0.22,i*1.2+0.6);scene.add(p)}}
+const tree=new THREE.Group();const trunk=mesh(new THREE.CylinderGeometry(0.15,0.2,2.2,10),mat(0x6b4a2b));trunk.position.y=1.1;tree.add(trunk);
+const crownT=mesh(new THREE.SphereGeometry(1.6,16,12),mat(0x3f7a2a));crownT.position.y=2.9;tree.add(crownT);tree.position.set(-6,0,-4);scene.add(tree);
+const shadeSpot=new THREE.Vector3(-5.2,0,-2.8);
+
+/* Persona */
+const skin=mat(0xc68b5f),shirt=mat(0xe9e3d4),pants=mat(0x3b4e6b),boot=mat(0x4a3424),hatM=mat(0xd8c08a);
+const person=new THREE.Group();scene.add(person);
+const hips=new THREE.Group();hips.position.y=0.95;person.add(hips);
+hips.add(Object.assign(mesh(new THREE.CylinderGeometry(0.15,0.15,0.14,20),pants),{}));
+const spine=new THREE.Group();hips.add(spine);
+const torso=mesh(new THREE.CylinderGeometry(0.17,0.14,0.52,20),shirt);torso.position.y=0.28;spine.add(torso);
+const neck=mesh(new THREE.CylinderGeometry(0.045,0.05,0.08,12),skin);neck.position.y=0.58;spine.add(neck);
+const head=sph(0.105,skin);head.position.y=0.7;head.scale.set(1,1.12,1);spine.add(head);
+const brim=mesh(new THREE.CylinderGeometry(0.24,0.24,0.012,32),hatM);brim.position.y=0.78;spine.add(brim);
+const crown=mesh(new THREE.CylinderGeometry(0.1,0.12,0.1,24),hatM);crown.position.y=0.83;spine.add(crown);
+function arm(side){const sh=new THREE.Group();sh.position.set(0.21*side,0.5,0);spine.add(sh);sh.add(sph(0.055,shirt));
+ sh.add(cylY(0.05,0.042,0.3,shirt));const el=new THREE.Group();el.position.y=-0.3;sh.add(el);el.add(sph(0.042,skin));
+ el.add(cylY(0.04,0.033,0.26,skin));const hand=sph(0.045,skin);hand.position.y=-0.29;el.add(hand);return{sh,el}}
+function leg(side){const hp=new THREE.Group();hp.position.set(0.085*side,-0.03,0);hips.add(hp);hp.add(cylY(0.075,0.06,0.45,pants));
+ const kn=new THREE.Group();kn.position.y=-0.45;hp.add(kn);kn.add(sph(0.06,pants));kn.add(cylY(0.058,0.045,0.42,pants));
+ const ft=mesh(new THREE.BoxGeometry(0.1,0.07,0.24),boot);ft.position.set(0,-0.45,0.05);kn.add(ft);return{hp,kn}}
+const L=arm(1),Rr=arm(-1),LL=leg(1),RL=leg(-1);
+
+/* Azada en la mano derecha */
+const hoe=new THREE.Group();hoe.position.y=-0.29;Rr.el.add(hoe);
+const handle=mesh(new THREE.CylinderGeometry(0.016,0.016,1.15,10),mat(0x8a6236));handle.rotation.x=Math.PI/2;handle.position.z=0.35;hoe.add(handle);
+const blade=mesh(new THREE.BoxGeometry(0.16,0.2,0.012),mat(0x8b9096,{metalness:0.6,roughness:0.4}));blade.position.set(0,-0.1,0.92);hoe.add(blade);
+
+/* Pulsera en la muñeca izquierda (medidas reales, en metros) */
+const band=new THREE.Group();band.position.y=-0.215;L.el.add(band);
+const strap=mesh(new THREE.TorusGeometry(0.037,0.0012,8,48),mat(0xff7a1a));strap.rotation.x=Math.PI/2;strap.scale.z=8;band.add(strap);
+const wbody=new THREE.Group();wbody.position.set(0.039,0,0);band.add(wbody);
+const caseM=mat(0x3a3f44,{roughness:0.5});
+const cbox=mesh(new THREE.BoxGeometry(0.008,0.041,0.026),caseM);wbody.add(cbox);
+const ledM=new THREE.MeshStandardMaterial({color:0x37d6a0,emissive:0x37d6a0,emissiveIntensity:0.8});
+const led=mesh(new THREE.BoxGeometry(0.0015,0.006,0.004),ledM);led.position.set(0.0045,0.008,0);wbody.add(led);
+const glow=new THREE.PointLight(0x37d6a0,0.0,0.15);glow.position.set(0.012,0.008,0);wbody.add(glow);
+
+/* Simulación */
+const st={active:false,shade:false,min:0,hr:75,tc:37,phase:0,walk:0};
+const HR0=75,TC0=37;
+const LV=[{n:'Verde',c:'#2e9e4b',bg:'#dff2e3',m:'Sin riesgo.'},{n:'Amarillo',c:'#e5b300',bg:'#fff4cc',m:'Vibra suave: "Bebe agua".'},
+ {n:'Naranja',c:'#ef7d00',bg:'#ffe3c2',m:'Vibra fuerte: "Para 10 minutos a la sombra". Aviso al encargado.'},
+ {n:'Rojo',c:'#d62828',bg:'#ffd6d6',m:'Alarma continua. Aviso al encargado y al contacto de emergencia con la ubicación.'}];
+const $=id=>document.getElementById(id);
+$('amb').oninput=e=>$('ambv').textContent=e.target.value+' °C';
+function setBtns(){$('act').classList.toggle('on',st.active);$('act').textContent=st.active?'Parar actividad':'Empezar a trabajar';$('shade').classList.toggle('on',st.shade)}
+$('act').onclick=()=>{st.active=!st.active;if(st.active){st.shade=false;person.position.set(0,0,0);person.rotation.y=0}setBtns()};
+$('shade').onclick=()=>{st.shade=!st.shade;if(st.shade)st.active=false;setBtns()};
+$('reset').onclick=()=>{Object.assign(st,{active:false,shade:false,min:0,hr:75,tc:37});person.position.set(0,0,0);person.rotation.y=0;setBtns()};
+let follow=false;
+function viewAll(){follow=false;cam.position.set(3.2,2.2,4.2);ctr.target.set(0,0.9,0);ctr.update()}
+$('cAll').onclick=viewAll;$('cZoom').onclick=()=>{follow=true;const p=new THREE.Vector3();band.getWorldPosition(p);cam.position.copy(p).add(new THREE.Vector3(0.35,0.15,0.35));ctr.target.copy(p);ctr.update()};
+viewAll();
+
+const clock=new THREE.Clock(),tmp=new THREE.Vector3();
+function lerp(a,b,k){return a+(b-a)*k}
+(function loop(){const dt=Math.min(clock.getDelta(),0.05);const amb=+$('amb').value;
+ const going=st.shade&&person.position.distanceTo(shadeSpot)>0.05,returning=!st.shade&&!st.active&&false;
+ if(st.active||st.shade||st.min>0)st.min+=dt;
+ /* fisiología simulada: dt real (s) = dt minutos */
+ const work=st.active?1:0;
+ const hrT=st.active?95+(amb-25)*3+Math.min(st.min,60)*0.2:(st.shade?78:88);
+ st.hr+= (hrT-st.hr)*Math.min(1,dt*0.25);
+ if(st.active)st.tc+=dt*(0.006+(amb-25)*0.0016);
+ else st.tc+=dt*((st.shade?37:37.2)-st.tc)*0.06;
+ st.tc=Math.min(st.tc,40.5);
+ let psi=5*(st.tc-TC0)/(39.5-TC0)+5*(st.hr-HR0)/(180-HR0);psi=Math.max(0,Math.min(10,psi));
+ const lv=psi<4?0:psi<7?1:psi<9?2:3;const Lv=LV[lv];
+ $('t').textContent=Math.floor(st.min)+' min';$('hr').textContent=Math.round(st.hr)+' lpm';
+ $('tc').textContent=st.tc.toFixed(1).replace('.',',')+' °C';$('psi').textContent=psi.toFixed(1).replace('.',',');
+ $('lvl').textContent=Lv.n;$('lvl').style.background=Lv.bg;$('lvl').style.color=Lv.c;$('msg').textContent=Lv.m;
+ ledM.color.set(Lv.c);ledM.emissive.set(Lv.c);glow.color.set(Lv.c);glow.intensity=0.4;
+ const vib=lv>=1?(lv>=2?0.0012:0.0006)*Math.sin(performance.now()*0.09):0;wbody.position.z=vib;
+ if(lv===3){glow.intensity=Math.sin(performance.now()*0.012)>0?0.9:0.1}
+ /* animación */
+ if(st.active){st.phase+=dt*(2.2-Math.min(psi,8)*0.08);const s=Math.sin(st.phase*Math.PI);const up=Math.max(0,s);
+  spine.rotation.x=lerp(spine.rotation.x,0.35+0.25*(1-up),0.3);
+  Rr.sh.rotation.x=lerp(Rr.sh.rotation.x,-0.6-1.5*up,0.3);Rr.el.rotation.x=lerp(Rr.el.rotation.x,-0.5-0.4*up,0.3);
+  L.sh.rotation.x=lerp(L.sh.rotation.x,-0.5-1.3*up,0.3);L.el.rotation.x=lerp(L.el.rotation.x,-0.7-0.3*up,0.3);
+  L.sh.rotation.z=lerp(L.sh.rotation.z,-0.25,0.2);Rr.sh.rotation.z=lerp(Rr.sh.rotation.z,0.25,0.2);
+  hoe.rotation.x=lerp(hoe.rotation.x,1.1-0.7*up,0.3);
+  LL.hp.rotation.x=lerp(LL.hp.rotation.x,-0.25,0.1);LL.kn.rotation.x=lerp(LL.kn.rotation.x,0.35,0.1);
+  RL.hp.rotation.x=lerp(RL.hp.rotation.x,0.15,0.1);RL.kn.rotation.x=lerp(RL.kn.rotation.x,0.2,0.1);
+  hips.position.y=lerp(hips.position.y,0.93,0.1);
+ }else if(going){tmp.copy(shadeSpot).sub(person.position);const d=tmp.length();tmp.normalize();
+  person.rotation.y=Math.atan2(tmp.x,tmp.z);person.position.addScaledVector(tmp,Math.min(d,dt*1.2));st.walk+=dt*7;const w=Math.sin(st.walk);
+  LL.hp.rotation.x=0.5*w;RL.hp.rotation.x=-0.5*w;LL.kn.rotation.x=Math.max(0,-w)*0.6;RL.kn.rotation.x=Math.max(0,w)*0.6;
+  L.sh.rotation.x=-0.4*w;Rr.sh.rotation.x=0.4*w-0.2;L.el.rotation.x=-0.3;Rr.el.rotation.x=-0.3;spine.rotation.x=0.05;hoe.rotation.x=lerp(hoe.rotation.x,1.2,0.1);
+  L.sh.rotation.z=Rr.sh.rotation.z=0;hips.position.y=0.95;
+ }else{const k=0.08;
+  [spine,LL.hp,RL.hp,LL.kn,RL.kn].forEach(o=>o.rotation.x=lerp(o.rotation.x,0,k));
+  L.sh.rotation.x=lerp(L.sh.rotation.x,-0.15,k);L.el.rotation.x=lerp(L.el.rotation.x,-0.9,k);L.sh.rotation.z=lerp(L.sh.rotation.z,0,k);
+  Rr.sh.rotation.x=lerp(Rr.sh.rotation.x,0,k);Rr.el.rotation.x=lerp(Rr.el.rotation.x,-0.2,k);Rr.sh.rotation.z=lerp(Rr.sh.rotation.z,0,k);
+  hoe.rotation.x=lerp(hoe.rotation.x,1.25,k);hips.position.y=lerp(hips.position.y,0.95,k);
+  if(st.shade)person.rotation.y=lerp(person.rotation.y,0.6,0.05);
+ }
+ if(follow){band.getWorldPosition(tmp);const d=tmp.clone().sub(ctr.target);ctr.target.add(d);cam.position.add(d)}
+ ctr.update();renderer.render(scene,cam);requestAnimationFrame(loop)})();
+</script>
+</body>
+</html>
