@@ -28,9 +28,9 @@ button.on{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
 <div id="view"><div id="hint">Arrastra para girar · rueda para zoom</div></div>
 <div id="side">
 <h1>Amparo en el campo</h1>
-<p class="sub">Simulación de un jornalero cavando con azada a pleno sol. 1 segundo = 1 minuto de jornada.</p>
+<p class="sub">Simulación de un jornalero cavando con azada a 37 °C, un día de trabajo permitido. 1 segundo = 1 minuto de jornada. Amparo avisa en amarillo y naranja antes de llegar al rojo.</p>
 <button id="act">Empezar a trabajar</button><button id="shade">Descanso a la sombra</button>
-<div class="ctrl"><span>Temperatura del aire</span><input type="range" id="amb" min="25" max="45" value="40"><b id="ambv">40 °C</b></div>
+<div class="ctrl"><span>Temperatura del aire</span><input type="range" id="amb" min="30" max="40" value="37"><b id="ambv">37 °C</b></div>
 <button id="cZoom">Acercar a la pulsera</button><button id="cAll">Vista general</button><button id="reset">Reiniciar</button>
 <h2>Lo que mide la pulsera</h2>
 <div class="row"><span>Tiempo de jornada</span><b id="t">0 min</b></div>
@@ -126,9 +126,9 @@ function lerp(a,b,k){return a+(b-a)*k}
  if(st.active||st.shade||st.min>0)st.min+=dt;
  /* fisiología simulada: dt real (s) = dt minutos */
  const work=st.active?1:0;
- const hrT=st.active?95+(amb-25)*3+Math.min(st.min,60)*0.2:(st.shade?78:88);
+ const hrT=st.active?95+(amb-25)*2.75+Math.min(st.min,60)*0.2:(st.shade?78:88);
  st.hr+= (hrT-st.hr)*Math.min(1,dt*0.25);
- if(st.active)st.tc+=dt*(0.006+(amb-25)*0.0016);
+ if(st.active)st.tc+=dt*(0.006+(amb-25)*0.00117);
  else st.tc+=dt*((st.shade?37:37.2)-st.tc)*0.06;
  st.tc=Math.min(st.tc,40.5);
  let psi=5*(st.tc-TC0)/(39.5-TC0)+5*(st.hr-HR0)/(180-HR0);psi=Math.max(0,Math.min(10,psi));
